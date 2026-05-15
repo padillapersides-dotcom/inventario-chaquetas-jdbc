@@ -1,0 +1,229 @@
+1. Crear base de datos en MySQL
+CREATE DATABASE chaquetasdb;
+
+USE chaquetasdb;
+
+CREATE TABLE inventario (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    referencia VARCHAR(50),
+    tipo_chaqueta VARCHAR(100),
+    talla VARCHAR(10),
+    color VARCHAR(50),
+    cantidad INT,
+    precio DOUBLE
+);
+2. Estructura del proyecto
+com.chaquetas.conexion
+com.chaquetas.modelo
+com.chaquetas.dao
+com.chaquetas.principal
+3. Clase de conexión JDBC
+
+ConexionBD.java
+
+package com.chaquetas.conexion;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+
+public class ConexionBD {
+
+    private static final String URL = "jdbc:mysql://localhost:3306/chaquetasdb";
+    private static final String USUARIO = "root";
+    private static final String CLAVE = "";
+
+    public static Connection conectar() {
+        Connection conexion = null;
+
+        try {
+            conexion = DriverManager.getConnection(URL, USUARIO, CLAVE);
+            System.out.println("Conexión exitosa");
+        } catch (SQLException e) {
+            System.out.println("Error de conexión: " + e.getMessage());
+        }
+
+        return conexion;
+    }
+}
+4. Clase modelo
+
+Inventario.java
+
+package com.chaquetas.modelo;
+
+public class Inventario {
+
+    private int id;
+    private String referencia;
+    private String tipoChaqueta;
+    private String talla;
+    private String color;
+    private int cantidad;
+    private double precio;
+
+    public Inventario() {}
+
+    public Inventario(String referencia, String tipoChaqueta, String talla,
+                      String color, int cantidad, double precio) {
+        this.referencia = referencia;
+        this.tipoChaqueta = tipoChaqueta;
+        this.talla = talla;
+        this.color = color;
+        this.cantidad = cantidad;
+        this.precio = precio;
+    }
+
+    public int getId() { return id; }
+    public void setId(int id) { this.id = id; }
+
+    public String getReferencia() { return referencia; }
+    public void setReferencia(String referencia) { this.referencia = referencia; }
+
+    public String getTipoChaqueta() { return tipoChaqueta; }
+    public void setTipoChaqueta(String tipoChaqueta) { this.tipoChaqueta = tipoChaqueta; }
+
+    public String getTalla() { return talla; }
+    public void setTalla(String talla) { this.talla = talla; }
+
+    public String getColor() { return color; }
+    public void setColor(String color) { this.color = color; }
+
+    public int getCantidad() { return cantidad; }
+    public void setCantidad(int cantidad) { this.cantidad = cantidad; }
+
+    public double getPrecio() { return precio; }
+    public void setPrecio(double precio) { this.precio = precio; }
+}
+5. CRUD
+
+InventarioDAO.java
+
+package com.chaquetas.dao;
+
+import com.chaquetas.conexion.ConexionBD;
+import com.chaquetas.modelo.Inventario;
+
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
+
+public class InventarioDAO {
+
+    public void insertarProducto(Inventario producto) {
+        String sql = "INSERT INTO inventario(referencia,tipo_chaqueta,talla,color,cantidad,precio) VALUES(?,?,?,?,?,?)";
+
+        try(Connection con = ConexionBD.conectar();
+            PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setString(1, producto.getReferencia());
+            ps.setString(2, producto.getTipoChaqueta());
+            ps.setString(3, producto.getTalla());
+            ps.setString(4, producto.getColor());
+            ps.setInt(5, producto.getCantidad());
+            ps.setDouble(6, producto.getPrecio());
+
+            ps.executeUpdate();
+            System.out.println("Producto registrado");
+
+        } catch(Exception e){
+            System.out.println(e.getMessage());
+        }
+    }
+
+    public List<Inventario> consultarProductos() {
+        List<Inventario> lista = new ArrayList<>();
+        String sql = "SELECT * FROM inventario";
+
+        try(Connection con = ConexionBD.conectar();
+            Statement st = con.createStatement();
+            ResultSet rs = st.executeQuery(sql)) {
+
+            while(rs.next()){
+                Inventario p = new Inventario();
+                p.setId(rs.getInt("id"));
+                p.setReferencia(rs.getString("referencia"));
+                p.setTipoChaqueta(rs.getString("tipo_chaqueta"));
+                p.setTalla(rs.getString("talla"));
+                p.setColor(rs.getString("color"));
+                p.setCantidad(rs.getInt("cantidad"));
+                p.setPrecio(rs.getDouble("precio"));
+
+                lista.add(p);
+            }
+
+        } catch(Exception e){
+            System.out.println(e.getMessage());
+        }
+
+        return lista;
+    }
+
+    public void actualizarProducto(int id, int cantidad) {
+        String sql = "UPDATE inventario SET cantidad=? WHERE id=?";
+
+        try(Connection con = ConexionBD.conectar();
+            PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, cantidad);
+            ps.setInt(2, id);
+
+            ps.executeUpdate();
+            System.out.println("Producto actualizado");
+
+        } catch(Exception e){
+            System.out.println(e.getMessage());
+        }
+    }
+
+    public void eliminarProducto(int id) {
+        String sql = "DELETE FROM inventario WHERE id=?";
+
+        try(Connection con = ConexionBD.conectar();
+            PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, id);
+            ps.executeUpdate();
+
+            System.out.println("Producto eliminado");
+
+        } catch(Exception e){
+            System.out.println(e.getMessage());
+        }
+    }
+}
+6. Clase principal
+
+Main.java
+
+package com.chaquetas.principal;
+
+import com.chaquetas.dao.InventarioDAO;
+import com.chaquetas.modelo.Inventario;
+
+public class Main {
+
+    public static void main(String[] args) {
+
+        InventarioDAO dao = new InventarioDAO();
+
+        Inventario producto = new Inventario(
+                "CH001",
+                "Chaqueta cuero clásica",
+                "M",
+                "Negro",
+                15,
+                250000
+        );
+
+        dao.insertarProducto(producto);
+
+        dao.consultarProductos().forEach(p ->
+                System.out.println(p.getReferencia() + " - " + p.getCantidad())
+        );
+
+        dao.actualizarProducto(1, 20);
+
+        dao.eliminarProducto(1);
+    }
+}
